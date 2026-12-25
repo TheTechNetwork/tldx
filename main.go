@@ -1,18 +1,29 @@
 package main
 
 import (
-	"log"
+	"context"
+	"errors"
+	"os"
 
 	"github.com/brandonyoungdev/tldx/cmd"
 	"github.com/brandonyoungdev/tldx/internal/config"
+	"github.com/charmbracelet/fang"
 )
 
 func main() {
 	app := config.NewTldxContext()
 
 	rootCmd := cmd.NewRootCmd(app)
-	if err := rootCmd.Execute(); err != nil {
-		log.Fatal(err)
-	}
 
+	if err := fang.Execute(
+		context.Background(),
+		rootCmd,
+		fang.WithNotifySignal(os.Interrupt),
+		fang.WithVersion(cmd.Version),
+	); err != nil {
+		if errors.Is(err, cmd.ErrNoAvailableDomains) {
+			os.Exit(2)
+		}
+		os.Exit(1)
+	}
 }

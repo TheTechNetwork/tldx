@@ -1,12 +1,14 @@
 package composer
 
 import (
-	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/brandonyoungdev/tldx/internal/config"
 	"github.com/brandonyoungdev/tldx/internal/presets"
+	"github.com/brandonyoungdev/tldx/internal/regex"
+	"github.com/brandonyoungdev/tldx/internal/resolver"
 	"github.com/brandonyoungdev/tldx/internal/strutil"
 	"github.com/brandonyoungdev/tldx/internal/validate"
 	"golang.org/x/net/publicsuffix"
@@ -22,31 +24,42 @@ func NewComposerService(app *config.TldxContext) *ComposerService {
 	}
 }
 
-func (s *ComposerService) Compile(domainsOrKeywords []string) ([]string, []error) {
+func (s *ComposerService) Compile(domainsOrKeywords []string) ([]resolver.DomainSpec, []error) {
 	domainsOrKeywords = strutil.AllToLowerCase(domainsOrKeywords)
-	validatedKeywords := validate.ValidateKeywords(domainsOrKeywords)
 
-	// Add any new TLDs found in keywords to the config
-	s.app.Config.TLDs = append(s.app.Config.TLDs, validatedKeywords.NewTlds...)
-
-	domains, warnings := s.GenerateDomainPermutations(validatedKeywords.Keywords)
-
-	if s.app.Config.MaxDomainLength > 0 {
-		domains = strutil.FilterByMaxLength(domains, s.app.Config.MaxDomainLength)
+	// Expand regex patterns if regex mode is enabled
+	if s.app.Config.Regex {
+		expanded, err := s.expandRegexPatterns(domainsOrKeywords)
+		if err != nil {
+			return nil, []error{err}
+		}
+		domainsOrKeywords = expanded
 	}
 
-	return domains, warnings
+	specs, warnings := s.GenerateDomainPermutations(validate.ValidateKeywords(domainsOrKeywords))
+
+	if s.app.Config.MaxDomainLength > 0 {
+		filtered := specs[:0]
+		for _, spec := range specs {
+			if len(spec.Domain) <= s.app.Config.MaxDomainLength {
+				filtered = append(filtered, spec)
+			}
+		}
+		specs = filtered
+	}
+
+	return specs, warnings
 }
 
-func (s *ComposerService) GenerateDomainPermutations(keywords []string) ([]string, []error) {
-	var result []string
+func (s *ComposerService) GenerateDomainPermutations(keywords []string) ([]resolver.DomainSpec, []error) {
+	var result []resolver.DomainSpec
 	var tlds []string
 	var warnings []error
 
 	for _, tld_candidate := range s.app.Config.TLDs {
 		tld, ok := publicsuffix.PublicSuffix(strings.ToLower(tld_candidate))
 		if !ok {
-			warnings = append(warnings, errors.New(fmt.Sprintf("%v: invalid TLD", tld_candidate)))
+			warnings = append(warnings, fmt.Errorf("%v: invalid TLD", tld_candidate))
 			continue
 		}
 		tlds = append(tlds, tld)
@@ -64,7 +77,7 @@ func (s *ComposerService) GenerateDomainPermutations(keywords []string) ([]strin
 		} else if tlds, ok := presets.TLDs.Get(tldPreset); ok {
 			additionalTlds = tlds
 		} else {
-			warnings = append(warnings, errors.New(fmt.Sprintf("Error: TLD preset not found")))
+			warnings = append(warnings, fmt.Errorf("Error: TLD preset not found"))
 		}
 		tlds = append(tlds, additionalTlds...)
 	}
@@ -76,27 +89,104 @@ func (s *ComposerService) GenerateDomainPermutations(keywords []string) ([]strin
 	prefixes := s.app.Config.Prefixes
 	suffixes := s.app.Config.Suffixes
 
-	for _, keyword := range keywords {
-		bases := []string{keyword}
+	type combo struct{ prefix, suffix string }
 
-		// Generate permutations with prefixes and suffixes
+	seen := make(map[string]bool)
+
+	for _, keyword := range keywords {
+		keywordTlds := tlds
+		if strings.Contains(keyword, ".") {
+			tld, ok := publicsuffix.PublicSuffix(keyword)
+			if !ok {
+				warnings = append(warnings, fmt.Errorf("%v: invalid TLD", tld))
+				continue
+			}
+			keyword = strings.TrimSuffix(keyword, "."+tld)
+			keywordTlds = []string{tld}
+		}
+
+		combos := []combo{{"", ""}}
+
 		for _, prefix := range prefixes {
-			bases = append(bases, prefix+keyword)
+			combos = append(combos, combo{prefix, ""})
 			for _, suffix := range suffixes {
-				bases = append(bases, prefix+keyword+suffix)
+				combos = append(combos, combo{prefix, suffix})
 			}
 		}
 		for _, suffix := range suffixes {
-			bases = append(bases, keyword+suffix)
+			combos = append(combos, combo{"", suffix})
 		}
 
-		// Append TLDs to each base
-		for _, base := range bases {
-			for _, tld := range tlds {
-				result = append(result, fmt.Sprintf("%s.%s", base, tld))
+		for _, c := range combos {
+			base := c.prefix + keyword + c.suffix
+			for _, tld := range keywordTlds {
+				domain := fmt.Sprintf("%s.%s", base, tld)
+				if seen[domain] {
+					continue
+				}
+				seen[domain] = true
+				result = append(result, resolver.DomainSpec{
+					Domain:  domain,
+					Keyword: keyword,
+					Prefix:  c.prefix,
+					Suffix:  c.suffix,
+					TLD:     tld,
+				})
 			}
 		}
 	}
 
-	return strutil.RemoveDuplicates(result), warnings
+	return result, warnings
+}
+
+func (s *ComposerService) expandRegexPatterns(keywords []string) ([]string, error) {
+	const maxCombinations = 500000
+	expanded := make([]string, 0, len(keywords))
+
+	for _, keyword := range keywords {
+		if !isRegexPattern(keyword) {
+			expanded = append(expanded, keyword)
+			continue
+		}
+
+		if err := s.validateAndExpandPattern(keyword, maxCombinations, &expanded); err != nil {
+			return nil, err
+		}
+	}
+
+	return expanded, nil
+}
+
+func (s *ComposerService) validateAndExpandPattern(pattern string, maxCombinations int, expanded *[]string) error {
+	safe, count, err := regex.IsPatternSafe(pattern, maxCombinations)
+	if err != nil {
+		return fmt.Errorf("invalid regex pattern '%s': %w", pattern, err)
+	}
+
+	if !safe {
+		s.logUnsafePattern(pattern, count)
+		return nil // Skip unsafe patterns but don't error
+	}
+
+	results, err := regex.ExpandPattern(pattern)
+	if err != nil {
+		return fmt.Errorf("failed to expand regex pattern '%s': %w", pattern, err)
+	}
+
+	*expanded = append(*expanded, results...)
+
+	return nil
+}
+
+func (s *ComposerService) logUnsafePattern(pattern string, count int) {
+	if !s.app.Config.Verbose {
+		return
+	}
+
+	slog.Warn(fmt.Sprintf("Pattern '%s' would generate more than 500,000 combinations (%d). Skipping for safety.", pattern, count))
+
+}
+
+func isRegexPattern(s string) bool {
+	return strings.Contains(s, "[") || strings.Contains(s, "{") || strings.Contains(s, "\\")
 }

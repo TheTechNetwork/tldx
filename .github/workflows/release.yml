@@ -1,17 +1,17 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
+  workflow_dispatch:
 
 jobs:
-  release:
+  preview:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      issues: write
-      pull-requests: write
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version: ${{ steps.check.outputs.version }}
+      notes: ${{ steps.check.outputs.notes }}
 
     steps:
       - name: Checkout
@@ -26,8 +26,90 @@ jobs:
 
       - name: Install semantic-release and plugins
         run: |
-          npm init -y
-          npm install --save-dev \
+          # Install without modifying package.json to keep git clean
+          npm install --no-save \
+            semantic-release \
+            @semantic-release/commit-analyzer \
+            @semantic-release/release-notes-generator \
+            @semantic-release/changelog \
+            @semantic-release/github \
+            @semantic-release/git \
+            conventional-changelog-conventionalcommits
+
+      - name: Check what would be released
+        id: check
+        run: |
+          set +e  # Don't exit on error
+          # Dry run to see what would be released
+          npx semantic-release --dry-run > release-preview.txt 2>&1
+          EXIT_CODE=$?
+          set -e  # Re-enable exit on error
+
+          cat release-preview.txt
+
+          # Check if a release would happen
+          if grep -q "Published release" release-preview.txt; then
+            echo "should_release=true" >> $GITHUB_OUTPUT
+            VERSION=$(grep 'Published release' release-preview.txt | sed -E 's/.*Published release ([0-9]+\.[0-9]+\.[0-9]+).*/\1/' | head -1)
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+            # Add to step summary
+            echo "## 🚀 Release Preview: v$VERSION" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+
+            # Extract release notes - they appear after "Release note for version"
+            if grep -q "Release note for version" release-preview.txt; then
+              echo "### Release Notes" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              # Extract everything after "Release note for version" line
+              sed -n '/Release note for version/,$p' release-preview.txt | tail -n +2 >> $GITHUB_STEP_SUMMARY || true
+            fi
+
+            # Save notes to output for next job
+            if grep -q "Release note for version" release-preview.txt; then
+              echo "notes<<EOF" >> $GITHUB_OUTPUT
+              sed -n '/Release note for version/,$p' release-preview.txt | tail -n +2 >> $GITHUB_OUTPUT || true
+              echo "EOF" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "should_release=false" >> $GITHUB_OUTPUT
+            echo "## ℹ️ No Release Required" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "No releasable commits found since last release." >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          # Always exit successfully
+          exit 0
+        env:
+          GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+
+  release:
+    needs: preview
+    if: needs.preview.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install semantic-release and plugins
+        run: |
+          # Install without modifying package.json to keep git clean
+          npm install --no-save \
             semantic-release \
             @semantic-release/commit-analyzer \
             @semantic-release/release-notes-generator \
@@ -40,8 +122,9 @@ jobs:
         id: semantic
         run: |
           echo "Running semantic-release..."
+
           RELEASE_OUTPUT=$(npx semantic-release 2>&1 | tee semantic-output.txt)
-          echo $RELEASE_OUTPUT
+          echo "$RELEASE_OUTPUT"
 
           # Parse tag from output
           RELEASE_TAG=$(grep 'Published release' semantic-output.txt | sed -E 's/.*Published release ([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
@@ -65,7 +148,7 @@ jobs:
         if: steps.semantic.outputs.released == 'true'
         uses: actions/setup-go@v6
         with:
-          go-version: "1.25"
+          go-version: "1.27"
           cache: true
 
       - name: Run GoReleaser
@@ -75,3 +158,10 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+
+      - name: Start npm and PyPI publishing
+        if: steps.semantic.outputs.released == 'true'
+        run: gh workflow run publish-packages.yml --ref main -f version="$VERSION"
+        env:
+          VERSION: ${{ steps.semantic.outputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}

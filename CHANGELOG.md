@@ -1,3 +1,63 @@
+# [1.7.0](https://github.com/brandonyoungdev/tldx/compare/v1.6.1...v1.7.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* --limit counts for-sale hits under --only-for-sale ([#175](https://github.com/brandonyoungdev/tldx/issues/175)) ([43572a5](https://github.com/brandonyoungdev/tldx/commit/43572a5e61a1fc052dca687ddb4fdf7e46be8ad4))
+* --only-for-sale no longer counts an available domain as a match ([#174](https://github.com/brandonyoungdev/tldx/issues/174)) ([8efa5cd](https://github.com/brandonyoungdev/tldx/commit/8efa5cd783a62177703a4744d1c14c5b6ddefe69))
+
+
+### Features
+
+* faster and more accurate domain lookups ([#180](https://github.com/brandonyoungdev/tldx/issues/180)) ([1621d79](https://github.com/brandonyoungdev/tldx/commit/1621d797ea3f7da8af81781de0fb481358e7d829))
+
+## [1.6.1](https://github.com/brandonyoungdev/tldx/compare/v1.6.0...v1.6.1) (2026-11-15)
+
+
+### Bug Fixes
+
+* directly specified domains being permuted alongside unspecified tlds ([#166](https://github.com/brandonyoungdev/tldx/issues/166)) ([dd5b251](https://github.com/brandonyoungdev/tldx/commit/dd5b2516b2b68360e8b9c2266320751bb577a60c))
+* **resolver:** don't treat any error containing "404" as a 404 response ([#163](https://github.com/brandonyoungdev/tldx/issues/163)) ([15a0516](https://github.com/brandonyoungdev/tldx/commit/15a05165b74f5242b7872ee7628eb14b99cab8bc)), closes [#162](https://github.com/brandonyoungdev/tldx/issues/162)
+
+# [1.6.0](https://github.com/brandonyoungdev/tldx/compare/v1.5.0...v1.6.0) (2026-08-13)
+
+
+### Bug Fixes
+
+* mcp race condition ([#130](https://github.com/brandonyoungdev/tldx/issues/130)) ([87d16f9](https://github.com/brandonyoungdev/tldx/commit/87d16f9acced369a562daf6eaf97f2ceff90111c))
+
+
+### Features
+
+* config defaults, mcp simplification & guards, forsale ([#144](https://github.com/brandonyoungdev/tldx/issues/144)) ([14b184b](https://github.com/brandonyoungdev/tldx/commit/14b184bab6f09c0d1755a7c3ba73a320a586fb81))
+
+# [1.5.0](https://github.com/brandonyoungdev/tldx/compare/v1.4.0...v1.5.0) (2026-06-03)
+
+
+### Features
+
+* add custom presets ([#128](https://github.com/brandonyoungdev/tldx/issues/128)) ([1c31b9e](https://github.com/brandonyoungdev/tldx/commit/1c31b9ecbf33df993c93eac6c669a4a62242ea3c))
+
+# [1.4.0](https://github.com/brandonyoungdev/tldx/compare/v1.3.4...v1.4.0) (2026-05-24)
+
+
+### Features
+
+* mcp ([#122](https://github.com/brandonyoungdev/tldx/issues/122)) ([08a1066](https://github.com/brandonyoungdev/tldx/commit/08a1066957a8844cff1fe342520d68535a8abb74))
+
+## [1.3.4](https://github.com/brandonyoungdev/tldx/compare/v1.3.3...v1.3.4) (2026-01-03)
+
+## [1.3.3](https://github.com/brandonyoungdev/tldx/compare/v1.3.2...v1.3.3) (2026-01-03)
+
+## [1.3.2](https://github.com/brandonyoungdev/tldx/compare/v1.3.1...v1.3.2) (2026-01-03)
+
+## [1.3.1](https://github.com/brandonyoungdev/tldx/compare/v1.3.0...v1.3.1) (2026-01-03)
+
+
+### Bug Fixes
+
+* recognize patch ([a13b52c](https://github.com/brandonyoungdev/tldx/commit/a13b52c45587d1c335c7ec91add3012e3185728c))
+
 # [1.3.0](https://github.com/brandonyoungdev/tldx/compare/v1.2.5...v1.3.0) (2025-07-18)
 
 

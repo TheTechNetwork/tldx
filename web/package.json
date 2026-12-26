@@ -17,5 +17,8 @@
     "@astrojs/check": "^0.9.12",
     "@types/node": "^24.19.5",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "path-browserify": "npm:@unabandoned/path-browserify@^1.0.5"
   }
 }

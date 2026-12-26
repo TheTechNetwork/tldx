@@ -27,5 +27,10 @@
   "bugs": {
     "url": "https://github.com/brandonyoungdev/tldx/issues"
   },
-  "homepage": "https://tldx.brandonyoung.dev"
+  "homepage": "https://tldx.brandonyoung.dev",
+  "overrides": {
+    "color-convert": "npm:@unabandoned/color-convert@^3.3.0",
+    "readable-stream": "npm:@unabandoned/readable-stream@^4.9.0",
+    "string_decoder": "npm:@unabandoned/string_decoder@^1.4.4"
+  }
 }

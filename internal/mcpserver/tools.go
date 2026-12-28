@@ -11,7 +11,7 @@ import (
 	"github.com/brandonyoungdev/tldx/internal/domain"
 	"github.com/brandonyoungdev/tldx/internal/resolver"
 	"github.com/brandonyoungdev/tldx/internal/validate"
-	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/v2/mcp"
 )
 
 func (s *Service) handleCheckDomains(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {

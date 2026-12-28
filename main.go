@@ -7,7 +7,7 @@ import (
 
 	"github.com/brandonyoungdev/tldx/cmd"
 	"github.com/brandonyoungdev/tldx/internal/config"
-	"github.com/charmbracelet/fang"
+	"charm.land/fang/v2"
 )
 
 func main() {

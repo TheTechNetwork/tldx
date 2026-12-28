@@ -14,8 +14,8 @@ import (
 	"github.com/brandonyoungdev/tldx/internal/registrar"
 	"github.com/brandonyoungdev/tldx/internal/resolver"
 	"github.com/brandonyoungdev/tldx/internal/userconfig"
-	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/mark3labs/mcp-go/server"
+	"github.com/mark3labs/mcp-go/v2/mcp"
+	"github.com/mark3labs/mcp-go/v2/server"
 )
 
 const (

@@ -6,7 +6,7 @@ require (
 	charm.land/fang/v2 v2.1.0
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/BurntSushi/toml v1.6.0
-	github.com/charmbracelet/x/ansi v0.12.2
+	github.com/charmbracelet/x/ansi v0.12.4
 	github.com/likexian/whois v1.15.7
 	github.com/mark3labs/mcp-go/v2 v2.0.0
 	github.com/openrdap/rdap v0.10.2
